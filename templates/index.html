@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Explorer</title>
+    <meta name="description" content="Explore, search, filter, and share Google Cloud BigQuery release notes. Easily compose and publish tweets about the latest database features and updates.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar / Header Section -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="logo-container">
+                    <svg class="logo" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="url(#logo-grad-1)"/>
+                        <path d="M2 17L12 22L22 17M2 12L12 17L22 12" stroke="url(#logo-grad-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <defs>
+                            <linearGradient id="logo-grad-1" x1="2" y1="7" x2="22" y2="7" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#6366f1" />
+                                <stop offset="1" stop-color="#14b8a6" />
+                            </linearGradient>
+                            <linearGradient id="logo-grad-2" x1="2" y1="17" x2="22" y2="17" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#6366f1" />
+                                <stop offset="1" stop-color="#14b8a6" />
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                </div>
+                <div class="brand-text">
+                    <h1>BigQuery</h1>
+                    <p class="subtitle">Release Notes Explorer</p>
+                </div>
+            </div>
+
+            <!-- Stats Panel -->
+            <div class="stats-panel card">
+                <div class="stat-item">
+                    <span class="stat-label">Total Updates</span>
+                    <span class="stat-val" id="stat-total">-</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                    <span class="stat-label">Latest Date</span>
+                    <span class="stat-val" id="stat-latest">-</span>
+                </div>
+                <div class="stat-divider"></div>
+                <div class="stat-item">
+                    <span class="stat-label">Data Cache</span>
+                    <span class="stat-val status-badge" id="stat-cache">-</span>
+                </div>
+            </div>
+
+            <!-- Controls (Search and Actions) -->
+            <div class="controls-card card">
+                <div class="search-box">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="search-input" placeholder="Search updates (e.g. Gemini, SQL, JSON)..." autocomplete="off">
+                    <button id="search-clear-btn" class="icon-btn" style="display: none;" title="Clear search">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="action-buttons">
+                    <button id="refresh-btn" class="btn btn-primary" title="Refresh feed from source">
+                        <svg class="refresh-icon" id="refresh-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"></path>
+                        </svg>
+                        <span>Refresh Feed</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Developer footer -->
+            <footer class="sidebar-footer">
+                <p>Fetches from Google Cloud RSS feed.</p>
+                <p>Built with Flask & Vanilla JS.</p>
+            </footer>
+        </header>
+
+        <!-- Main Content Section -->
+        <main class="app-main">
+            <!-- Filter Categories Row -->
+            <div class="filter-row">
+                <span class="filter-label">Filter by type:</span>
+                <div class="filter-chips" id="filter-chips-container">
+                    <button class="chip active" data-category="all">All</button>
+                    <!-- Dynamically populated chips -->
+                </div>
+            </div>
+
+            <!-- Feed Container -->
+            <div class="feed-section">
+                <!-- Loading State -->
+                <div class="loading-state" id="loading-state">
+                    <div class="spinner"></div>
+                    <p>Fetching latest release notes...</p>
+                </div>
+
+                <!-- Error State -->
+                <div class="error-state hidden" id="error-state">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <h3>Failed to load feed</h3>
+                    <p id="error-message">Something went wrong while connecting to the backend service.</p>
+                    <button id="retry-btn" class="btn btn-secondary">Try Again</button>
+                </div>
+
+                <!-- Empty State -->
+                <div class="empty-state hidden" id="empty-state">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"></path>
+                    </svg>
+                    <h3>No updates found</h3>
+                    <p>Try adjusting your search criteria or filters.</p>
+                </div>
+
+                <!-- Timeline Feed -->
+                <div class="timeline-container hidden" id="timeline-container">
+                    <!-- Cards will be dynamically generated by Javascript -->
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Twitter Composer Modal -->
+    <div class="modal-backdrop hidden" id="tweet-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3>Tweet Composer</h3>
+                <button id="close-modal-btn" class="icon-btn" title="Close">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="source-preview">
+                    <span class="preview-tag" id="modal-source-tag">Feature</span>
+                    <span class="preview-date" id="modal-source-date">June 15, 2026</span>
+                    <p class="preview-text" id="modal-source-text">Use Gemini Cloud Assist to analyze SQL queries in BigQuery...</p>
+                </div>
+
+                <div class="composer-container">
+                    <label for="tweet-textarea">Compose your post:</label>
+                    <textarea id="tweet-textarea" rows="5" maxlength="400" placeholder="What is happening?"></textarea>
+                    
+                    <div class="composer-footer">
+                        <div class="hashtags-helper">
+                            <span class="tag-label">Add Hashtags:</span>
+                            <div class="tag-buttons">
+                                <button class="hashtag-add-btn" data-tag="#BigQuery">#BigQuery</button>
+                                <button class="hashtag-add-btn" data-tag="#GCP">#GCP</button>
+                                <button class="hashtag-add-btn" data-tag="#GoogleCloud">#GoogleCloud</button>
+                                <button class="hashtag-add-btn" data-tag="#SQL">#SQL</button>
+                            </div>
+                        </div>
+                        <div class="char-counter" id="char-counter">0 / 280</div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="cancel-tweet-btn" class="btn btn-secondary">Cancel</button>
+                <button id="submit-tweet-btn" class="btn btn-primary btn-tweet">
+                    <!-- Twitter / X Logo SVG -->
+                    <svg class="twitter-icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                    </svg>
+                    <span>Post on X / Twitter</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom JS -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
